@@ -250,7 +250,7 @@ def atimes_2_corrs_parallel(data, list_of_g, accuracy=50, taumax="auto", root=0,
     
     corrs_chunks = []
     G.list_of_g_out = []
-    
+
     for idx_corr, corr in enumerate(list_of_g):
         if root != 0:
             root.progress = idx_corr / len(list_of_g)
@@ -264,70 +264,79 @@ def atimes_2_corrs_parallel(data, list_of_g, accuracy=50, taumax="auto", root=0,
             attrname = None
         else:
             attrname = None
-        
-        # extract atimes t0, t1 and some other data
-        t0, t1, corrname, crossCorr, dataExtr, dataExtr1, c0, c1, duration, n_chunks, data_macrotime = extract_atimes_for_corr(data, corr, split, print_info=print_info)
 
-        if taumax == 'auto':
-            taumax = duration / n_chunks / 10
-
-        # CALCULATE CORRELATIONS
-        # go over all filters
-        if filters == 'all':
-            num_filters = np.shape(dataExtr)[1] - 1 # including unfiltered
-            filters = [i for i in range(num_filters)]
+        if type(corr) is str and corr[0] == "A":
+            list_of_corr = [int(ch_nr) for ch_nr in re.findall(r'\d+', corr[1:])]
         else:
-            num_filters = len(filters)
-        for j in range(num_filters):
-            if filters[j] > 0:
-                if print_info:
-                    print("   Filter " + str(filters[j]))
-            if crossCorr == False:
-                if filters[j] == 0:
-                    Processed_list = calc_g_processed_list(t0, [1], None, None, data_macrotime, filters[j], split,
-                                                           accuracy, taumax, perform_coarsening, logtau, min_step,
-                                                           n_chunks, parallel_prefer)
-                else:
-                    w0 = dataExtr[:, filters[j]+1]
-                    Processed_list = calc_g_processed_list(t0, w0, None, None, data_macrotime, filters[j], split,
-                                                           accuracy, taumax, perform_coarsening, logtau, min_step,
-                                                           n_chunks, parallel_prefer)
+            list_of_corr = [corr]
+
+        for idx_corr_av, single_corr in enumerate(list_of_corr):
+            # extract atimes t0, t1 and some other data
+            t0, t1, corrname, crossCorr, dataExtr, dataExtr1, c0, c1, duration, n_chunks, data_macrotime = extract_atimes_for_corr(data, single_corr, split, print_info=print_info)
+
+            if taumax == 'auto':
+                taumax = duration / n_chunks / 10
+
+            # CALCULATE CORRELATIONS
+            # go over all filters
+            if filters == 'all':
+                num_filters = np.shape(dataExtr)[1] - 1 # including unfiltered
+                filters = [i for i in range(num_filters)]
             else:
-                if filters[j] == 0:
-                    Processed_list = calc_g_processed_list(t0, [1], t1, [1], data_macrotime, filters[j], split,
-                                                           accuracy, taumax, perform_coarsening, logtau, min_step,
-                                                           n_chunks, parallel_prefer)
+                num_filters = len(filters)
+            for j in range(num_filters):
+                if filters[j] > 0:
+                    if print_info:
+                        print("   Filter " + str(filters[j]))
+                if crossCorr == False:
+                    if filters[j] == 0:
+                        Processed_list = calc_g_processed_list(t0, [1], None, None, data_macrotime, filters[j], split,
+                                                               accuracy, taumax, perform_coarsening, logtau, min_step,
+                                                               n_chunks, parallel_prefer)
+                    else:
+                        w0 = dataExtr[:, filters[j]+1]
+                        Processed_list = calc_g_processed_list(t0, w0, None, None, data_macrotime, filters[j], split,
+                                                               accuracy, taumax, perform_coarsening, logtau, min_step,
+                                                               n_chunks, parallel_prefer)
                 else:
-                    w0 = dataExtr[:, filters[j]+1]
-                    w1 = dataExtr1[:, filters[j]+1]
-                    Processed_list = calc_g_processed_list(t0, w0, t1, w1, data_macrotime, filters[j], split,
-                                                           accuracy, taumax, perform_coarsening, logtau, min_step,
-                                                           n_chunks, parallel_prefer)
-            
-            if calc_all_xcorr or averaging is not None:
-                c0_all.append(c0)
-                c1_all.append(c1)
-                if idx_corr == 0:
-                    n_times = len(Processed_list[0][:,0])
-                    g_cross_all = np.zeros((num_filters, n_chunks, n_times, n_ch, n_ch))
-                for chunk in range(n_chunks):
-                    g_temp = Processed_list[chunk]
-                    g_times = g_temp[:,0]
-                    g_cross_all[j, chunk, :, int(c0), int(c1)] = g_temp[:,1]
-                    
-            else:
-                for chunk in range(n_chunks):
-                    g_temp = Processed_list[chunk]
-                    if chunk == 0 and j == 0:
-                        # make one object for each correlation, with all chunks and all filters
-                        corrs_chunks.append(Correlations_chunks(np.zeros((n_chunks, np.shape(g_temp)[0], 1+num_filters))))
-                        G.list_of_g_out.append(attrname)
-                        
-                    if not np.isnan(g_temp).any():
-                        corrs_chunks[idx_corr].chunks[chunk,:,0] = g_temp[:,0] # tau
-                        corrs_chunks[idx_corr].chunks[chunk,:,j+1] = g_temp[:,1] # G_unfiltered, G_filtered
-                    
-                    G.add_corr_chunks(attrname, corrs_chunks[idx_corr].chunks)
+                    if filters[j] == 0:
+                        Processed_list = calc_g_processed_list(t0, [1], t1, [1], data_macrotime, filters[j], split,
+                                                               accuracy, taumax, perform_coarsening, logtau, min_step,
+                                                               n_chunks, parallel_prefer)
+                    else:
+                        w0 = dataExtr[:, filters[j]+1]
+                        w1 = dataExtr1[:, filters[j]+1]
+                        Processed_list = calc_g_processed_list(t0, w0, t1, w1, data_macrotime, filters[j], split,
+                                                               accuracy, taumax, perform_coarsening, logtau, min_step,
+                                                               n_chunks, parallel_prefer)
+
+                if calc_all_xcorr or averaging is not None:
+                    c0_all.append(c0)
+                    c1_all.append(c1)
+                    if idx_corr == 0:
+                        n_times = len(Processed_list[0][:,0])
+                        g_cross_all = np.zeros((num_filters, n_chunks, n_times, n_ch, n_ch))
+                    for chunk in range(n_chunks):
+                        g_temp = Processed_list[chunk]
+                        g_times = g_temp[:,0]
+                        g_cross_all[j, chunk, :, int(c0), int(c1)] = g_temp[:,1]
+
+                else:
+                    for chunk in range(n_chunks):
+                        g_temp = Processed_list[chunk] / len(list_of_corr)
+                        if chunk == 0 and j == 0 and idx_corr_av == 0:
+                            # make one object for each correlation, with all chunks and all filters
+                            corrs_chunks.append(Correlations_chunks(np.zeros((n_chunks, np.shape(g_temp)[0], 1+num_filters))))
+
+                        if not np.isnan(g_temp).any():
+                            corrs_chunks[idx_corr].chunks[chunk, :, 0] += g_temp[:, 0] # tau
+                            corrs_chunks[idx_corr].chunks[chunk, :, j + 1] += g_temp[:, 1] # G_unfiltered, G_filtered
+
+        if attrname is None or type(attrname) is not str:
+            attrname = corrname
+
+        G.add_corr_chunks(attrname, corrs_chunks[idx_corr].chunks)
+        G.list_of_g_out.append(attrname)
     
     if calc_all_xcorr or averaging is not None:
         add_cross_all_to_G(G, g_cross_all, g_times, averaging, list_of_g_out, c0_all, c1_all)
@@ -545,7 +554,7 @@ def calc_average_correlation(G):
 
 
 def add_cross_all_to_G(G, g_cross_all, tau, averaging, list_of_g_out, c0_all=None, c1_all=None, channels_order=None):
-    # g_cross_all = [Nf, Nc, G, c0, c1]:
+    # g_cross_all = [Nf, Nc, tau, c0, c1]:
     # 5D: number of filters, number of chunks, number of time points, number of channels, number of channels
     averaging_list = []
     if averaging is None:

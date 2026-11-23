@@ -62,7 +62,7 @@ class Correlations:
     def get_av_corrs(self, corrs, good_chunks_only=True):
         # return all average correlations
         # e.g. G.get_av_corrs(['central', 'sum3', 'sum5']) returns
-        # G.central_averageX, G.sum3_averageX, etc. in a single array
+        # G.central.average(), G.sum3.average(), etc. in a single array
         g_shape = np.shape(getattr(self, corrs[0]).average())
         Garray = np.zeros((g_shape[0],len(corrs), self.n_filters+1))
         Gstd = np.zeros((g_shape[0],len(corrs), self.n_filters+1)) + 1 # default value 1
