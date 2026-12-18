@@ -1,5 +1,4 @@
 import re
-from .atimes2corr_numba import atimes_2_corr, atimes_2_all_crosscorr
 from .fcs2corr import Correlations, Correlations_chunks
 from .atimes_data import atimes_data_2_duration, load_atimes_data, atimes_data_2_channels
 import numpy as np
@@ -15,6 +14,7 @@ def atimes_file_2_corr(fname,
                        list_of_g_out=None,
                        averaging=None,
                        parallel_prefer=None,
+                       use_cython = True,
                        min_step=0,
                        perform_coarsening=True,
                        print_info=True):
@@ -97,6 +97,7 @@ def atimes_file_2_corr(fname,
                                 averaging=averaging,
                                 list_of_g_out=list_of_g_out,
                                 parallel_prefer=parallel_prefer,
+                                use_cython=use_cython,
                                 min_step=min_step,
                                 print_info=print_info,
                                 filters=filters)
@@ -109,7 +110,21 @@ def atimes_file_2_corr(fname,
     
 
 
-def atimes_2_corrs_parallel(data, list_of_g, accuracy=50, taumax="auto", root=0, averaging=None, perform_coarsening=True, logtau=True, split=10, list_of_g_out=None, parallel_prefer=None, min_step=0, filters='all', print_info=True):
+def atimes_2_corrs_parallel(data,
+                            list_of_g,
+                            accuracy=50,
+                            taumax="auto",
+                            root=0,
+                            averaging=None,
+                            perform_coarsening=True,
+                            logtau=True,
+                            split=10,
+                            list_of_g_out=None,
+                            parallel_prefer=None,
+                            use_cython=True,
+                            min_step=0,
+                            filters='all',
+                            print_info=True):
     """
     Calculate correlations between several photon streams with arrival times
     stored in macrotimes, using parallel computing to speed up the process
@@ -165,6 +180,15 @@ def atimes_2_corrs_parallel(data, list_of_g, accuracy=50, taumax="auto", root=0,
     calc_all_xcorr = False
 
     if "crossAll" in list_of_g or "cross_all" in list_of_g or "crossall" in list_of_g:
+
+        if use_cython:
+            try:
+                from correlation_kernels import atimes_2_all_crosscorr as atimes_2_all_crosscorr
+            except:
+                from .atimes2corr import atimes_2_all_crosscorr
+        else:
+            from .atimes2corr import atimes_2_all_crosscorr
+
         progress = 0
         n_filter = data.num_filters + 1 # include unfiltered
         if not data.tcspc:
@@ -292,23 +316,23 @@ def atimes_2_corrs_parallel(data, list_of_g, accuracy=50, taumax="auto", root=0,
                     if filters[j] == 0:
                         Processed_list = calc_g_processed_list(t0, [1], None, None, data_macrotime, filters[j], split,
                                                                accuracy, taumax, perform_coarsening, logtau, min_step,
-                                                               n_chunks, parallel_prefer)
+                                                               n_chunks, parallel_prefer, use_cython)
                     else:
                         w0 = dataExtr[:, filters[j]+1]
                         Processed_list = calc_g_processed_list(t0, w0, None, None, data_macrotime, filters[j], split,
                                                                accuracy, taumax, perform_coarsening, logtau, min_step,
-                                                               n_chunks, parallel_prefer)
+                                                               n_chunks, parallel_prefer, use_cython)
                 else:
                     if filters[j] == 0:
                         Processed_list = calc_g_processed_list(t0, [1], t1, [1], data_macrotime, filters[j], split,
                                                                accuracy, taumax, perform_coarsening, logtau, min_step,
-                                                               n_chunks, parallel_prefer)
+                                                               n_chunks, parallel_prefer, use_cython)
                     else:
                         w0 = dataExtr[:, filters[j]+1]
                         w1 = dataExtr1[:, filters[j]+1]
                         Processed_list = calc_g_processed_list(t0, w0, t1, w1, data_macrotime, filters[j], split,
                                                                accuracy, taumax, perform_coarsening, logtau, min_step,
-                                                               n_chunks, parallel_prefer)
+                                                               n_chunks, parallel_prefer, use_cython)
 
                 if calc_all_xcorr or averaging is not None:
                     c0_all.append(c0)
@@ -329,7 +353,7 @@ def atimes_2_corrs_parallel(data, list_of_g, accuracy=50, taumax="auto", root=0,
                             corrs_chunks.append(Correlations_chunks(np.zeros((n_chunks, np.shape(g_temp)[0], 1+num_filters))))
 
                         if not np.isnan(g_temp).any():
-                            corrs_chunks[idx_corr].chunks[chunk, :, 0] += g_temp[:, 0] # tau
+                            corrs_chunks[idx_corr].chunks[chunk, :, 0] += g_temp[:, 0] / num_filters # tau
                             corrs_chunks[idx_corr].chunks[chunk, :, j + 1] += g_temp[:, 1] # G_unfiltered, G_filtered
 
         if attrname is None or type(attrname) is not str:
@@ -367,7 +391,18 @@ def calc_g_processed_list(t0, w0, t1, w1,
                           logtau,
                           min_step,
                           n_chunks,
-                          parallel_prefer):
+                          parallel_prefer,
+                          use_cython=True):
+    if use_cython:
+        try:
+            from correlation_kernels import atimes_2_corr
+        except:
+            from .atimes2corr import atimes_2_corr
+        corr_function = atimes_2_corr
+    else:
+        from .atimes2corr import atimes_2_corr
+        corr_function = atimes_2_corr
+
     if parallel_prefer != "sequential":
         import multiprocessing
         from joblib import Parallel, delayed
@@ -376,42 +411,42 @@ def calc_g_processed_list(t0, w0, t1, w1,
                                       prefer=parallel_prefer)(delayed(parallel_gx)(t0, w0, t1, w1, data_macrotime,
                                                                                   filters, split, accuracy,
                                                                                   taumax, perform_coarsening,
-                                                                                  logtau, min_step, chunk)
+                                                                                  logtau, min_step, chunk, corr_function)
                                                               for chunk in list(range(n_chunks)))
         else:
             processed_list = Parallel(n_jobs=multiprocessing.cpu_count() - 1,
                                        prefer=parallel_prefer)(delayed(parallel_g)(t0, w0, data_macrotime,
                                                                                    filters, split, accuracy,
                                                                                    taumax, perform_coarsening,
-                                                                                   logtau, min_step, chunk)
+                                                                                   logtau, min_step, chunk, corr_function)
                                                                for chunk in list(range(n_chunks)))
     else:
         if t1 is not None:
-            processed_list = [parallel_gx(t0, w0, t1, w1, data_macrotime, filters, split, accuracy, taumax, perform_coarsening, logtau, min_step, chunk)
+            processed_list = [parallel_gx(t0, w0, t1, w1, data_macrotime, filters, split, accuracy, taumax, perform_coarsening, logtau, min_step, chunk, corr_function)
                               for chunk in list(range(n_chunks))]
         else:
-            processed_list = [parallel_g(t0, w0, data_macrotime, filters, split, accuracy, taumax, perform_coarsening, logtau, min_step, chunk)
+            processed_list = [parallel_g(t0, w0, data_macrotime, filters, split, accuracy, taumax, perform_coarsening, logtau, min_step, chunk, corr_function)
                               for chunk in list(range(n_chunks))]
 
     return processed_list
 
 
-def parallel_g(t0, w0, macrotime, filter_number, split, accuracy, taumax, perform_coarsening, logtau, min_step, chunk):
+def parallel_g(t0, w0, macrotime, filter_number, split, accuracy, taumax, perform_coarsening, logtau, min_step, chunk, corrfunction):
     tstart = chunk * split / macrotime
     tstop = (chunk + 1) * split / macrotime
     tchunk = t0[(t0 >= tstart) & (t0 < tstop)]
     tchunkN = tchunk - tchunk[0]
     if filter_number == 0:
         # no filter
-        Gtemp = atimes_2_corr(tchunkN, tchunkN, [1], [1], macrotime, accuracy, taumax, perform_coarsening, logtau, min_step=min_step)
+        Gtemp = corrfunction(tchunkN, tchunkN, [1], [1], macrotime, accuracy, taumax, perform_coarsening, logtau, min_step=min_step)
     else:
         # filters
         wchunk = w0[(t0 >= tstart) & (t0 < tstop)].copy()
-        Gtemp = atimes_2_corr(tchunkN, tchunkN, wchunk, wchunk, macrotime, accuracy, taumax, perform_coarsening, logtau, min_step=min_step)
+        Gtemp = corrfunction(tchunkN, tchunkN, wchunk, wchunk, macrotime, accuracy, taumax, perform_coarsening, logtau, min_step=min_step)
     return(Gtemp)
 
 
-def parallel_gx(t0, w0, t1, w1, macrotime, filter_number, split, accuracy, taumax, perform_coarsening, logtau, min_step, chunk):
+def parallel_gx(t0, w0, t1, w1, macrotime, filter_number, split, accuracy, taumax, perform_coarsening, logtau, min_step, chunk, corrfunction):
     tstart = chunk * split / macrotime
     tstop = (chunk + 1) * split / macrotime
     tchunk0 = t0[(t0 >= tstart) & (t0 < tstop)]
@@ -422,12 +457,12 @@ def parallel_gx(t0, w0, t1, w1, macrotime, filter_number, split, accuracy, tauma
     tchunk1 = tchunk1 - tN
     if filter_number == 0:
         # no filter
-        Gtemp = atimes_2_corr(tchunk0, tchunk1, [1], [1], macrotime, accuracy, taumax, perform_coarsening, logtau, min_step=min_step)
+        Gtemp = corrfunction(tchunk0, tchunk1, [1], [1], macrotime, accuracy, taumax, perform_coarsening, logtau, min_step=min_step)
     else:
         # filters
         wchunk0 = w0[(t0 >= tstart) & (t0 < tstop)].copy()
         wchunk1 = w1[(t1 >= tstart) & (t1 < tstop)].copy()
-        Gtemp = atimes_2_corr(tchunk0, tchunk1, wchunk0, wchunk1, macrotime, accuracy, taumax, perform_coarsening, logtau, min_step=min_step)
+        Gtemp = corrfunction(tchunk0, tchunk1, wchunk0, wchunk1, macrotime, accuracy, taumax, perform_coarsening, logtau, min_step=min_step)
     return(Gtemp)
 
 

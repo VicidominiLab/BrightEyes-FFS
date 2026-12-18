@@ -108,12 +108,12 @@ def file_to_fcs_count(fname, datatype=np.uint16, n_points=-1, n_offset=0, h5data
                 if 'data' in keys:
                     key = 'data'
                 data = f[key]
-                if len(np.shape(data)) > 2:
-                    # flatten data to (t, c)
-                    data = data[:]
-                    data = data.reshape(-1, data.shape[-1])
-                if print_info:
-                    print(np.shape(data))
+            if len(np.shape(data)) > 2:
+                # flatten data to (t, c)
+                data = data[:]
+                data = data.reshape(-1, data.shape[-1])
+            if print_info:
+                print(np.shape(data))
             if n_points == -1:
                 out = data[n_offset:]
             else:
@@ -147,7 +147,6 @@ def file_to_fcs_count(fname, datatype=np.uint16, n_points=-1, n_offset=0, h5data
                     return None
                 slices = [slice(n_offset, n_offset + n_points)] + [slice(0, data_shape[1])] + [0] * (len(data_shape) - 2)
                 out = tif.asarray()[tuple(slices)]
-    
     elif fname.endswith('.czi'):
         # check if corresponding h5 exists, if not create it
         fname_h5 = fname[:-4] + '.h5'

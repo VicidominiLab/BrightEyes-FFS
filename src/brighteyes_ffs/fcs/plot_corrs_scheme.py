@@ -108,7 +108,16 @@ def plot_correlations_microimage(detector, list_of_g, list_of_g_out=None, averag
                     for k in sum_ch:
                         ax.add_patch(CirclePolygon((xx[k, 0], xx[k, 1]), radius=0.45, resolution=51, alpha=1, color=clr))
                         used_ch.append(xx[k, :])
-            
+
+            elif corr[0] == 'A':
+                # average autocorrelation custom channels
+                av_ch = [int(i) for i in re.findall(r'\d+', corr[1:])]
+                clr_av = color_from_map(12, startv=0, stopv=41, cmap='inferno')
+                for k in av_ch:
+                    ax.add_patch(
+                        CirclePolygon((xx[k, 0], xx[k, 1]), radius=0.45, resolution=51, alpha=1, color=clr_av))
+                    used_ch.append(xx[k, :])
+
             else:
                 # keyword
                 sum_ch = keyword_2_ch[corr]

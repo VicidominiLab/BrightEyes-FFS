@@ -139,7 +139,15 @@ def simulate_photon_counts_1c_mc(psf, concentration, brightness, n_samples, bg=0
     return np.array(det_photons)
 
 
-def simulate_pch_1c(psf, dV=1, k_max=30, c=1, q=1, T=1, dV0=1, n_draws=1):
+def simulate_pch_1c(psf,
+                    dV=1,
+                    k_max=30,
+                    c=1,
+                    q=1,
+                    T=1,
+                    dV0=1,
+                    n_draws=1,
+                    k_max_ext='auto'):
     """
     Recover the photon counting histogram P(k) from the generating function G(xi)
     Assume 1 component
@@ -165,16 +173,18 @@ def simulate_pch_1c(psf, dV=1, k_max=30, c=1, q=1, T=1, dV0=1, n_draws=1):
         P(k) for k=0..n-1.
 
     """
-    
-    
-    G = np.zeros(k_max, dtype=complex)
+
+    if k_max_ext == 'auto':
+        k_max_ext = 2 * k_max
+
+    G = np.zeros(k_max_ext, dtype=complex)
     int_B = q * psf * T
-    k_array = np.linspace(0, k_max-1, k_max)
-    phi = 2 * np.pi * k_array / k_max
+    k_array = np.linspace(0, k_max_ext-1, k_max_ext)
+    phi = 2 * np.pi * k_array / k_max_ext
     xi_minus1 = np.exp(-1j * phi) - 1
     
-    for idx in range(int(k_max)):
-        G[idx] = dV0 * np.sum(dV * (np.exp(xi_minus1[idx] * int_B) - 1))
+    for idx in range(int(k_max_ext)):
+        G[idx] = dV0 * np.sum(dV * (np.expm1(xi_minus1[idx] * int_B) - 1))
     
     G *= n_draws
     
@@ -182,11 +192,22 @@ def simulate_pch_1c(psf, dV=1, k_max=30, c=1, q=1, T=1, dV0=1, n_draws=1):
     
     pch = np.abs(np.fft.ifft(G))
     pch /= np.sum(pch)
+
+    pch = pch[0:k_max]
     
     return pch
 
 
-def simulate_pch_nc(psf, dV=1, k_max=30, c=[1], q=[1], T=1, dV0=1, bg=0, n_draws=1):
+def simulate_pch_nc(psf,
+                    dV=1,
+                    k_max=30,
+                    c=[1],
+                    q=[1],
+                    T=1,
+                    dV0=1,
+                    bg=0,
+                    n_draws=1,
+                    k_max_temp='auto'):
     """
     Recover the photon counting histogram P(k) from the generating function G(xi)
     Assume n components
@@ -215,8 +236,12 @@ def simulate_pch_nc(psf, dV=1, k_max=30, c=[1], q=[1], T=1, dV0=1, bg=0, n_draws
 
     """
     n_comp = len(c)
-    k_max_temp = 1 << ((int(k_max) - 1).bit_length())
-    
+
+    if k_max_temp == 'auto':
+        k_max_temp = 2 * k_max
+
+    k_max_temp = 1 << ((int(k_max_temp) - 1).bit_length())
+
     log_G_tot = np.zeros(k_max_temp, dtype=complex)
     k_array = np.linspace(0, k_max_temp-1, k_max_temp)
     phi = 2 * np.pi * k_array / k_max_temp
