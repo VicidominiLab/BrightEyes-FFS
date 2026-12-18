@@ -184,6 +184,8 @@ def atimes_2_corrs_parallel(data,
         if use_cython:
             try:
                 from correlation_kernels import atimes_2_all_crosscorr as atimes_2_all_crosscorr
+                if print_info:
+                    print('using cython')
             except:
                 from .atimes2corr import atimes_2_all_crosscorr
         else:
@@ -396,6 +398,7 @@ def calc_g_processed_list(t0, w0, t1, w1,
     if use_cython:
         try:
             from correlation_kernels import atimes_2_corr
+            print('using cython')
         except:
             from .atimes2corr import atimes_2_corr
         corr_function = atimes_2_corr
