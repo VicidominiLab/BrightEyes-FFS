@@ -1,5 +1,5 @@
 import re
-from .atimes2corr import atimes_2_corr, atimes_2_all_crosscorr
+from .atimes2corr_numba import atimes_2_corr, atimes_2_all_crosscorr
 from .fcs2corr import Correlations, Correlations_chunks
 from .atimes_data import atimes_data_2_duration, load_atimes_data, atimes_data_2_channels
 import numpy as np
